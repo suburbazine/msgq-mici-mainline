@@ -100,11 +100,20 @@ void VisionBuf::init_yuv(size_t init_width, size_t init_height, size_t init_stri
 }
 
 int VisionBuf::sync(int dir) {
+  size_t flush_len = this->len;
+  if (this->stride > 0 && this->height > 0 && this->uv_offset < this->len) {
+    // Clamp NV12 sync length to active Y + Venus-aligned UV planes, skipping trailing Venus kernel padding.
+    const size_t uv_height = (((this->height + 1) / 2) + 15) & ~size_t(15);
+    if (uv_height <= (this->len - this->uv_offset) / this->stride) {
+      flush_len = this->uv_offset + this->stride * uv_height;
+    }
+  }
+
   struct ion_flush_data flush_data = {0};
   flush_data.handle = this->handle;
   flush_data.vaddr = this->addr;
   flush_data.offset = 0;
-  flush_data.length = this->len;
+  flush_data.length = flush_len;
 
   // ION_IOC_INV_CACHES ~= DMA_FROM_DEVICE
   // ION_IOC_CLEAN_CACHES ~= DMA_TO_DEVICE

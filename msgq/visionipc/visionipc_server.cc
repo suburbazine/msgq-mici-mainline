@@ -159,10 +159,11 @@ VisionBuf * VisionIpcServer::get_buffer(VisionStreamType type, int idx){
 }
 
 void VisionIpcServer::send(VisionBuf * buf, VisionIpcBufExtra * extra, bool sync){
-  if (sync) {
-    if (buf->sync(VISIONBUF_SYNC_FROM_DEVICE) != 0) {
-      std::cerr << "Failed to sync buffer" << std::endl;
-    }
+  // HW DMA producers (sync=true, e.g. camerad) invalidate CPU caches once on send.
+  // CPU producers (sync=false, e.g. replay, visionipc_py) clean CPU caches once on send.
+  const int sync_dir = sync ? VISIONBUF_SYNC_FROM_DEVICE : VISIONBUF_SYNC_TO_DEVICE;
+  if (buf->sync(sync_dir) != 0) {
+    std::cerr << "Failed to sync buffer" << std::endl;
   }
   assert(buffers.count(buf->type));
   assert(buf->idx < buffers[buf->type].size());
